@@ -1,0 +1,23 @@
+# Pin exact versions after your first working run:  pip freeze > requirements.lock.txt
+torch
+torchvision
+transformers
+peft
+accelerate
+bitsandbytes; platform_system == "Linux"
+pandas
+numpy
+scikit-learn
+pillow
+opencv-python-headless
+pytorch-grad-cam
+torchxrayvision
+nltk
+evaluate
+rouge-score
+pyyaml
+tqdm
+matplotlib
+kaggle
+streamlit
+pytest

@@ -1,0 +1,9 @@
+seed: 42
+split: {val: 0.10, test: 0.20}
+iu_xray:
+  reports_csv: data/raw/iu_xray/indiana_reports.csv
+  projections_csv: data/raw/iu_xray/indiana_projections.csv
+  images_dir: data/raw/iu_xray/images/images_normalized
+  frontal_only: true
+nih:
+  labels_csv: data/raw/nih/Data_Entry_2017.csv
