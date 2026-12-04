@@ -1,0 +1,4 @@
+split,images,studies,mean_words,max_words
+train,2656,2565,38.9,226
+val,378,367,37.8,166
+test,760,734,38.6,124
