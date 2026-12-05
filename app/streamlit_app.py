@@ -1,5 +1,6 @@
 ﻿"""RadVLM dashboard (prototype).  Run:  streamlit run app/streamlit_app.py"""
 import os, sys
+import altair as alt
 import pandas as pd
 import streamlit as st
 from PIL import Image
@@ -13,23 +14,37 @@ st.warning("Research prototype for education. Not a medical device. Output is pr
            "reviewed by a qualified professional. Uploaded images are not stored.")
 
 @st.cache_resource
-def load_predictor(path: str):
+def load_ours(path: str):
     from radvlm.pipeline.predictor import XrayPredictor
     return XrayPredictor(path)
 
-ckpt = st.sidebar.text_input("Detector checkpoint", "checkpoints/detector_v1/best.pt")
+@st.cache_resource
+def load_baseline():
+    from radvlm.pipeline.predictor import TXVPredictor
+    return TXVPredictor()
+
+mode = st.sidebar.radio("Detector", ["Our model (best.pt)", "Pretrained baseline (TorchXRayVision)"])
 thr = st.sidebar.slider("Finding threshold", 0.1, 0.9, 0.5, 0.05)
+if mode.startswith("Our"):
+    ckpt = st.sidebar.text_input("Detector checkpoint", "checkpoints/detector_v1/best.pt")
+    st.sidebar.caption("Our DenseNet-121, trained on NIH ChestX-ray14.")
+    if not os.path.exists(ckpt):
+        st.info(f"Checkpoint not found: {ckpt}. Train the detector on Kaggle and put best.pt there, "
+                "or switch to the pretrained baseline in the sidebar.")
+        st.stop()
+    get_predictor = lambda: load_ours(ckpt)
+else:
+    st.sidebar.caption("Pretrained by the TorchXRayVision authors, not trained by us. Interim baseline only.")
+    get_predictor = load_baseline
 st.sidebar.caption("Modules: detector + Grad-CAM (done) | template report (interim) | VLM report + consistency checker (in progress)")
 
-if not os.path.exists(ckpt):
-    st.info(f"Checkpoint not found: {ckpt}. Train the detector on Kaggle and put best.pt there.")
-    st.stop()
 up = st.file_uploader("Upload a chest X-ray (PNG or JPG)", type=["png", "jpg", "jpeg"])
 if up is None:
     st.stop()
 
 image = Image.open(up).convert("RGB")
-pred = load_predictor(ckpt)
+with st.spinner("Loading detector (the first run may download weights)..."):
+    pred = get_predictor()
 probs = pred.predict(image)
 ranked = sorted(probs.items(), key=lambda t: -t[1])
 
@@ -38,11 +53,10 @@ with c1:
     st.image(image, caption="Input X-ray", width="stretch")
 with c2:
     label = st.selectbox("Explain finding (Grad-CAM)", [l for l, _ in ranked])
-    heat, p = pred.explain(image, label)
-    st.image(heat, caption=f"Grad-CAM: {label} (probability {p:.2f})", width="stretch")
+    heat, _ = pred.explain(image, label)
+    st.image(heat, caption=f"Grad-CAM: {label} (probability {probs[label]:.2f})", width="stretch")
 
 st.subheader("Detector output (probability per finding)")
-import altair as alt
 chart_df = pd.DataFrame(ranked, columns=["finding", "probability"])
 bars = alt.Chart(chart_df).mark_bar().encode(
     y=alt.Y("finding:N", sort="-x", title=None),
@@ -57,4 +71,3 @@ st.markdown(f"**Findings:** {rep['findings']}")
 st.markdown(f"**Impression:** {rep['impression']}")
 st.caption("This text is generated from detector output with a fixed template. The vision-language report generator "
            "and the report-vs-finding consistency checker are the next modules.")
-

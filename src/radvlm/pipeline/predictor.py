@@ -29,3 +29,36 @@ class XrayPredictor:
         base = np.asarray(image.convert("RGB").resize((show_size, show_size)))
         cam_big = np.asarray(Image.fromarray((cam * 255).astype(np.uint8)).resize((show_size, show_size), Image.BILINEAR)) / 255.0
         return overlay(base, cam_big), prob
+
+
+from ..data.nih import LABELS as _NIH_LABELS
+
+
+class TXVPredictor:
+    """Pretrained TorchXRayVision DenseNet-121: real predictions with no training.
+    Used as a clearly labelled interim baseline (it was trained by other people, not by us)."""
+
+    def __init__(self, weights: str = "densenet121-res224-all", device: str = "cpu"):
+        import torchxrayvision as xrv
+        self.xrv, self.device = xrv, device
+        self.model = xrv.models.DenseNet(weights=weights).to(device).eval()
+        self.labels = [l for l in _NIH_LABELS if l in self.model.pathologies]
+        self.idx = {l: list(self.model.pathologies).index(l) for l in self.labels}
+
+    def _tensor(self, image: Image.Image):
+        img = np.asarray(image.convert("L"), dtype=np.float32)
+        img = self.xrv.datasets.normalize(img, 255)[None, ...]          # 1 x H x W in [-1024, 1024]
+        img = self.xrv.datasets.XRayCenterCrop()(img)
+        img = self.xrv.datasets.XRayResizer(224)(img)
+        return torch.from_numpy(img).unsqueeze(0).float().to(self.device)
+
+    def predict(self, image: Image.Image) -> dict:
+        with torch.no_grad():
+            out = self.model(self._tensor(image))[0].cpu().numpy()
+        return {l: float(out[self.idx[l]]) for l in self.labels}
+
+    def explain(self, image: Image.Image, label: str, show_size: int = 448):
+        cam, prob = grad_cam(self.model, self._tensor(image), self.idx[label])
+        base = np.asarray(image.convert("RGB").resize((show_size, show_size)))
+        cam_big = np.asarray(Image.fromarray((cam * 255).astype(np.uint8)).resize((show_size, show_size), Image.BILINEAR)) / 255.0
+        return overlay(base, cam_big), prob
