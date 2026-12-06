@@ -71,3 +71,19 @@ st.markdown(f"**Findings:** {rep['findings']}")
 st.markdown(f"**Impression:** {rep['impression']}")
 st.caption("This text is generated from detector output with a fixed template. The vision-language report generator "
            "and the report-vs-finding consistency checker are the next modules.")
+
+
+# ---- Consistency check (prototype) ----
+from radvlm.consistency.checker import check_report
+st.divider()
+st.subheader("Consistency check: does a report agree with the image-based findings?")
+st.caption("Paste any report (for example the real IU report of this image). Its statements are compared with the detector output above.")
+report_text = st.text_area("Report text", height=140, placeholder="Findings: ... Impression: ...")
+if report_text.strip():
+    result = check_report(report_text, probs, threshold=thr)
+    if not result["flags"]:
+        st.success("No contradiction found between the report and the detector output.")
+    for f in result["flags"]:
+        (st.error if f["severity"] == "contradiction" else st.info)(f["message"])
+    with st.expander("What the checker read from the report"):
+        st.dataframe(pd.DataFrame(result["table"]))
