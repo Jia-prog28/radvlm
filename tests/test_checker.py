@@ -29,3 +29,8 @@ def test_contradictions():
 def test_agreement():
     r = check_report("No pleural effusion.", {"Effusion": 0.1}, threshold=0.5)
     assert r["flags"] == [] and r["table"][0]["agrees"] is True
+
+def test_pericardial_and_question():
+    s = st("Question pericardial effusion. Question pleural effusion on the left.")
+    assert s["Effusion"] == "uncertain"
+    assert "Effusion" not in st("Large pericardial effusion.")

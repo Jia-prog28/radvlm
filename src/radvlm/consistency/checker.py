@@ -21,9 +21,10 @@ SYNONYMS = {
 }
 _PATTERNS = {lab: re.compile(r"\b(?:" + "|".join(sorted(map(re.escape, t), key=len, reverse=True)) + r")s?\b")
              for lab, t in SYNONYMS.items()}
+_PATTERNS["Effusion"] = re.compile(r"\b(?<!pericardial )(?:pleural effusion|effusion)s?\b")  # not pericardial
 _NEG = re.compile(r"\b(?:no|without|negative for|free of|absence of|absent|not|resolved|clear of|ruled? out)\b")
 _UNC = re.compile(r"\b(?:possible|possibly|probable|probably|may|might|could|cannot exclude|can not exclude|suspicious|"
-                  r"questionable|likely|versus|vs|suggests?|suggestive|concern for|equivocal)\b|\?")
+                  r"question(?:able)?|likely|versus|vs|suggests?|suggestive|concern for|equivocal)\b|\?")
 _END = re.compile(r"\b(?:but|however|although|though|except|otherwise)\b|[;:]")
 _NO_CHANGE = re.compile(r"\bno (?:significant |interval |appreciable )?change\b")
 _NORMAL_HEART = re.compile(r"\b(?:heart size|cardiac silhouette|cardiomediastinal silhouette|heart)\b[^.]*\b(?:normal|unremarkable)\b")
@@ -87,3 +88,4 @@ def check_report(text: str, probs: dict, threshold: float = 0.5, margin: float =
             flags.append({"finding": lab, "severity": "info",
                           "message": f"Detector suggests {_name(lab)} ({p:.2f}) but the report does not mention it."})
     return {"flags": flags, "table": table}
+
